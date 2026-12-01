@@ -20,7 +20,8 @@
 | --- | --- | --- |
 | Windows x64 | **[目录版（推荐）](https://github.com/wmfan2002-cloud/naiwa-deleter/releases/download/v2.1.1-windows/NaiwaDeleter-Windows-x64-Portable.zip)** | 启动、右键转发最快；解压后保持 `NaiwaDeleter` 文件夹完整 |
 | Windows x64 | [单文件版](https://github.com/wmfan2002-cloud/naiwa-deleter/releases/download/v2.1.1-windows/NaiwaDeleter-Windows-x64.zip) | 只有一个 exe，适合备用；启动会慢 2~5 秒 |
-| macOS | [macOS 测试版](https://github.com/WeiMengXSss/naiwa-deleter/releases/tag/v2.0.0-macos-preview.1) | Apple Silicon / Intel；新版 Mac 包待 macOS 验证后发布 |
+| macOS Apple Silicon | [arm64 版](https://github.com/wmfan2002-cloud/naiwa-deleter/releases/download/v2.1.1/NaiwaDeleter-macOS-arm64.zip) | M1/M2/M3/M4 等 Apple Silicon |
+| macOS Intel | [x86_64 版](https://github.com/wmfan2002-cloud/naiwa-deleter/releases/download/v2.1.1/NaiwaDeleter-macOS-x86_64.zip) | Intel Mac |
 
 Windows 默认推荐目录版。单文件版只适合临时使用或只想要一个 exe 的场景。
 
@@ -41,7 +42,7 @@ macOS 没有注册表，对应的是 Finder 的「快速操作」。
 
 #### 直接下载 App（推荐）
 
-[macOS 2.1.1 测试版下载](https://github.com/WeiMengXSss/naiwa-deleter/releases/tag/v2.1.1-macos-preview.2)目前发布在贡献者的 fork，当前提供 Intel（`x86_64`）包；M 系列原生 `arm64` 包会在主仓库的发布工作流成功运行后补上。正式版可在[本项目 Releases 页面](https://github.com/wmfan2002-cloud/naiwa-deleter/releases)下载。需要 macOS 14 Sonoma 或更新版本。**不需要安装 Python、Git 或 Xcode。**
+[macOS 2.1.1 双架构版](https://github.com/wmfan2002-cloud/naiwa-deleter/releases/tag/v2.1.1)已发布到本项目 Releases：M 系列芯片选择 `arm64`，Intel 芯片选择 `x86_64`。需要 macOS 14 Sonoma 或更新版本。**不需要安装 Python、Git 或 Xcode。**
 
 1. 解压 ZIP，把 `NaiwaDeleter.app` 拖入「应用程序」。
 2. 双击安装包里的 `Install Finder Menu.command`，安装 Finder 右键菜单并启动 App。
