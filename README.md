@@ -41,7 +41,7 @@ macOS 没有注册表，对应的是 Finder 的「快速操作」。
 
 #### 直接下载 App（推荐）
 
-[macOS 测试版下载](https://github.com/WeiMengXSss/naiwa-deleter/releases/tag/v2.0.0-macos-preview.1)目前发布在贡献者的 fork；后续正式版可在[本项目 Releases 页面](https://github.com/wmfan2002-cloud/naiwa-deleter/releases)下载。需要 macOS 14 Sonoma 或更新版本；M 系列芯片选择 `arm64`，Intel 芯片选择 `x86_64`。**不需要安装 Python、Git 或 Xcode。**
+[macOS 2.1.1 测试版下载](https://github.com/WeiMengXSss/naiwa-deleter/releases/tag/v2.1.1-macos-preview.2)目前发布在贡献者的 fork，当前提供 Intel（`x86_64`）包；M 系列原生 `arm64` 包会在主仓库的发布工作流成功运行后补上。正式版可在[本项目 Releases 页面](https://github.com/wmfan2002-cloud/naiwa-deleter/releases)下载。需要 macOS 14 Sonoma 或更新版本。**不需要安装 Python、Git 或 Xcode。**
 
 1. 解压 ZIP，把 `NaiwaDeleter.app` 拖入「应用程序」。
 2. 双击安装包里的 `Install Finder Menu.command`，安装 Finder 右键菜单并启动 App。
