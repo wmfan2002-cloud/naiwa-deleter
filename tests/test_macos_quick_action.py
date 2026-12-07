@@ -29,11 +29,14 @@ class MacOSQuickActionTests(unittest.TestCase):
                 "WORKFLOW=" + shlex.quote(str(self.workflow)),
             'OLD_WORKFLOW="$HOME/Library/Services/召唤奶蛙摧毁.workflow"':
                 "OLD_WORKFLOW=" + shlex.quote(str(self.sandbox / "services" / "old.workflow")),
-            '/System/Library/CoreServices/pbs -flush 2>/dev/null || true': ":",
+            '/System/Library/CoreServices/pbs -flush': ":",
+            '/System/Library/CoreServices/pbs -update': ":",
+            '/System/Library/CoreServices/pbs -dump': "printf '%s' com.naiwa.deleter.quickaction",
         }
         for original, replacement in replacements.items():
-            self.assertEqual(script.count(original), 1, "Installer isolation fixture needs updating")
-            script = script.replace(original, replacement, 1)
+            expected = 2 if original.endswith("pbs -update") else 1
+            self.assertEqual(script.count(original), expected, "Installer isolation fixture needs updating")
+            script = script.replace(original, replacement)
         scripts = self.project / "scripts"
         scripts.mkdir()
         self.installer = scripts / "install_macos_quick_action.sh"
@@ -71,14 +74,20 @@ class MacOSQuickActionTests(unittest.TestCase):
         with (self.workflow / "Contents" / "Info.plist").open("rb") as stream:
             info = plistlib.load(stream)
         self.assertEqual(info["NSServices"][0]["NSMenuItem"]["default"], "召唤奶蛙吃掉它")
+        service = info["NSServices"][0]
+        self.assertEqual(service["NSSendFileTypes"], ["public.item"])
+        self.assertEqual(service["NSRequiredContext"], {"NSApplicationIdentifier": "com.apple.finder"})
+        self.assertNotIn("NSSendTypes", service)
         with (self.workflow / "Contents" / "document.wflow").open("rb") as stream:
             document = plistlib.load(stream)
         parameters = document["actions"][0]["action"]["ActionParameters"]
         self.assertEqual(parameters["shell"], "/bin/zsh")
-        syntax = subprocess.run(["/bin/zsh", "-n"], input=parameters["source"],
+        self.assertEqual(parameters["inputMethod"], 1)
+        self.assertEqual(document["workflowMetaData"]["workflowTypeIdentifier"], "com.apple.Automator.servicesMenu")
+        syntax = subprocess.run(["/bin/zsh", "-n"], input=parameters["COMMAND_STRING"],
                                 capture_output=True, text=True, timeout=10)
         self.assertEqual(syntax.returncode, 0, syntax.stderr)
-        return parameters["source"]
+        return parameters["COMMAND_STRING"]
 
     def run_recording_source(self, source, selected_file):
         environment = os.environ.copy()
@@ -105,6 +114,40 @@ class MacOSQuickActionTests(unittest.TestCase):
         arguments = self.run_recording_source(source, selected)
         self.assertEqual(arguments, ["-n", "-a", str(application), "--args", str(selected)])
 
+    def test_moved_app_is_found_in_applications_when_the_saved_path_disappears(self):
+        application = self.project / "Downloads" / "NaiwaDeleter.app"
+        executable = application / "Contents" / "MacOS" / "NaiwaDeleter"
+        self.recording_command(executable)
+        with (application / "Contents" / "Info.plist").open("wb") as stream:
+            plistlib.dump({"CFBundleIdentifier": "com.naiwa.deleter"}, stream)
+        source = self.install(target=application)
+        installed = self.sandbox / "Applications & '安装<目录>'" / "NaiwaDeleter.app"
+        installed.parent.mkdir()
+        application.rename(installed)
+        source = source.replace('"/Applications/NaiwaDeleter.app"', shlex.quote(str(installed)))
+        source = source.replace('"$HOME/Applications/NaiwaDeleter.app"',
+                                shlex.quote(str(self.sandbox / "UnusedApplications/NaiwaDeleter.app")))
+        recorder = self.recording_command(self.sandbox / "tools" / "open-recorder")
+        source = source.replace("/usr/bin/open", shlex.quote(str(recorder)), 1)
+        selected = self.sandbox / "文件 'one & <two>.txt"
+        self.assertEqual(self.run_recording_source(source, selected),
+                         ["-n", "-a", str(installed), "--args", str(selected)])
+
+    def test_missing_app_reports_how_to_repair_instead_of_opening_a_stale_path(self):
+        application = self.project / "Downloads" / "NaiwaDeleter.app"
+        application.mkdir(parents=True)
+        source = self.install(target=application)
+        application.rmdir()
+        for path in ('"/Applications/NaiwaDeleter.app"', '"$HOME/Applications/NaiwaDeleter.app"'):
+            source = source.replace(path, shlex.quote(str(self.sandbox / "Missing/NaiwaDeleter.app")))
+        recorder = self.recording_command(self.sandbox / "tools" / "open-recorder")
+        source = source.replace("/usr/bin/open", shlex.quote(str(recorder)), 1)
+        result = subprocess.run(["/bin/zsh", "-c", source, "service-test", "sample.txt"],
+                                capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("找不到奶蛙 App", result.stderr)
+        self.assertFalse(self.finished.exists(), "The missing App must not be opened")
+
     def test_default_source_saves_python_found_on_path(self):
         python = self.recording_command(self.sandbox / "Python & Tools '测试<环境>'" / "chosen-python")
         source = self.install(python="chosen-python", path=python.parent)
@@ -130,6 +173,38 @@ class MacOSQuickActionTests(unittest.TestCase):
         selected = self.sandbox / "sample.txt"
         self.assertEqual(self.run_recording_source(source, selected),
                          [str(self.project / "main.py"), "--no-register", str(selected)])
+
+    def test_unregistered_service_does_not_report_success(self):
+        script = self.installer.read_text(encoding="utf-8")
+        script = script.replace("printf '%s' com.naiwa.deleter.quickaction", ":")
+        script = script.replace("/bin/sleep 1", ":")
+        self.installer.write_text(script, encoding="utf-8")
+        result = subprocess.run(["/bin/bash", str(self.installer)], capture_output=True,
+                                text=True, timeout=10)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("macOS 尚未注册该服务", result.stderr)
+        self.assertNotIn("已安装：", result.stdout)
+
+    def test_automator_runs_the_workflow_and_passes_the_selected_file(self):
+        application = self.project / "dist" / "NaiwaDeleter.app"
+        application.mkdir(parents=True)
+        source = self.install()
+        recorder = self.recording_command(self.sandbox / "tools" / "open-recorder")
+        document_path = self.workflow / "Contents" / "document.wflow"
+        with document_path.open("rb") as stream:
+            document = plistlib.load(stream)
+        document["actions"][0]["action"]["ActionParameters"]["COMMAND_STRING"] = source.replace(
+            "/usr/bin/open", shlex.quote(str(recorder)), 1)
+        with document_path.open("wb") as stream:
+            plistlib.dump(document, stream)
+        selected = self.sandbox / "文件 'one & <two>.txt"
+        selected.write_text("Keep this test file.\n", encoding="utf-8")
+        result = subprocess.run(["/usr/bin/automator", "-i", str(selected), str(self.workflow)],
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(self.finished.exists(), "Automator did not execute the generated shell action")
+        self.assertEqual(self.record.read_bytes().decode("utf-8").split("\0")[:-1],
+                         ["-n", "-a", str(application), "--args", str(selected)])
 
 
 if __name__ == "__main__":

@@ -29,6 +29,8 @@ class MacOSReleaseTests(unittest.TestCase):
             package = sandbox / PACKAGE_NAME
             app = package / "NaiwaDeleter.app"
             subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(app)], check=True)
+            self.assertTrue((app / "Contents/Resources/scripts/install_macos_quick_action.sh").is_file(),
+                            "The App needs its own installer for first launch and tray repair")
             installer = package / "scripts/install_macos_quick_action.sh"
             service = sandbox / "services/召唤奶蛙吃掉它.workflow"
             text = installer.read_text(encoding="utf-8")
@@ -36,11 +38,14 @@ class MacOSReleaseTests(unittest.TestCase):
                 'WORKFLOW="$HOME/Library/Services/$NAME.workflow"': "WORKFLOW=" + shlex.quote(str(service)),
                 'OLD_WORKFLOW="$HOME/Library/Services/召唤奶蛙摧毁.workflow"':
                     "OLD_WORKFLOW=" + shlex.quote(str(sandbox / "services/old.workflow")),
-                '/System/Library/CoreServices/pbs -flush 2>/dev/null || true': ":",
+                '/System/Library/CoreServices/pbs -flush': ":",
+                '/System/Library/CoreServices/pbs -update': ":",
+                '/System/Library/CoreServices/pbs -dump': "printf '%s' com.naiwa.deleter.quickaction",
             }
             for old, new in replacements.items():
-                self.assertEqual(text.count(old), 1)
-                text = text.replace(old, new, 1)
+                expected = 2 if old.endswith("pbs -update") else 1
+                self.assertEqual(text.count(old), expected)
+                text = text.replace(old, new)
             installer.write_text(text, encoding="utf-8")
             wrapper = package / "Install Finder Menu.command"
             text = wrapper.read_text(encoding="utf-8")
@@ -55,7 +60,7 @@ class MacOSReleaseTests(unittest.TestCase):
             result = subprocess.run(["/bin/bash", str(wrapper)], capture_output=True, text=True, timeout=20)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             with (service / "Contents/document.wflow").open("rb") as stream:
-                source = plistlib.load(stream)["actions"][0]["action"]["ActionParameters"]["source"]
+                source = plistlib.load(stream)["actions"][0]["action"]["ActionParameters"]["COMMAND_STRING"]
             record = sandbox / "open-arguments.bin"
             recorder = sandbox / "open-recorder"
             recorder.write_text(

@@ -1,13 +1,13 @@
 """平台相关：右键菜单注册。
 Windows：写 HKCU 注册表（Software\\Classes\\*\\shell\\SummonNaiwa）。
-macOS：Finder 的「快速操作」需要写 ~/Library/Services/*.workflow，由 scripts/install_macos_quick_action.sh 完成，
-       这里只负责给出提示和卸载入口。
+macOS：调用随 App 打包的安装脚本，写入并注册 ~/Library/Services/*.workflow。
 """
 import os
+from pathlib import Path
 import subprocess
 import sys
 
-from .resources import log
+from .resources import log, resource_path
 
 IS_WINDOWS = sys.platform == "win32"
 IS_MACOS = sys.platform == "darwin"
@@ -31,7 +31,7 @@ def _command_line():
 
 
 def register_context_menu():
-    """返回 True 表示已写入；macOS 上返回 False 并打印安装指引。"""
+    """安装当前程序的右键菜单；失败时返回 False。"""
     if IS_WINDOWS:
         import winreg
         command, icon = _command_line()
@@ -44,7 +44,23 @@ def register_context_menu():
         winreg.CloseKey(cmd_key)
         return True
     if IS_MACOS:
-        log("[menu] macOS 请运行 scripts/install_macos_quick_action.sh 安装 Finder 快速操作。")
+        installer = resource_path("scripts", "install_macos_quick_action.sh")
+        if getattr(sys, "frozen", False):
+            # PyInstaller 的可执行文件位于 App/Contents/MacOS/。
+            target = str(Path(sys.executable).resolve().parents[2])
+        else:
+            target = resource_path("main.py")
+        try:
+            result = subprocess.run(
+                ["/bin/bash", installer, target],
+                env={**os.environ, "PYTHON": sys.executable},
+                capture_output=True, text=True, timeout=20,
+            )
+        except (OSError, subprocess.TimeoutExpired) as error:
+            log(f"[menu] Finder 快速操作安装失败：{error}")
+            return False
+        log(result.stdout.strip(), result.stderr.strip())
+        return result.returncode == 0
     return False
 
 

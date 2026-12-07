@@ -15,7 +15,7 @@ import os
 import sys
 
 from naiwa_deleter import __version__
-from naiwa_deleter.platform_menu import IS_WINDOWS, register_context_menu, unregister_context_menu
+from naiwa_deleter.platform_menu import IS_MACOS, IS_WINDOWS, register_context_menu, unregister_context_menu
 from naiwa_deleter.resources import log
 
 
@@ -61,10 +61,10 @@ def _run_once(target, demo, seed):
     return app.exec()
 
 
-def _run_resident(initial=None):
+def _run_resident(initial=None, install_menu=False):
     app = _app()
     from naiwa_deleter.resident import Resident
-    resident = Resident(initial=initial)  # noqa: F841  必须留引用，否则托盘被回收
+    resident = Resident(initial=initial, install_menu=install_menu)  # noqa: F841  必须留引用，否则托盘被回收
     return app.exec()
 
 
@@ -72,8 +72,8 @@ def main():
     args = sys.argv[1:]
     if "--register" in args:
         ok = register_context_menu()
-        log("右键菜单已注册" if ok else "已跳过（macOS 请用 scripts/install_macos_quick_action.sh）")
-        return 0
+        log("右键菜单已注册" if ok else "右键菜单注册失败")
+        return 0 if ok else 1
     if "--unregister" in args:
         unregister_context_menu()
         app = _app()
@@ -130,9 +130,15 @@ def main():
         return _run_resident(initial={"path": target, "seed": seed})
 
     if try_forward({"show": True}):
+        # 旧版常驻进程不认识安装请求；由新打开的 App 安装，确保升级时也能修复。
+        if IS_MACOS and "--no-register" not in args and not register_context_menu():
+            from PyQt6.QtWidgets import QMessageBox
+            QMessageBox.warning(None, "右键菜单安装失败", "请运行安装包中的 Install Finder Menu.command 查看具体错误。")
+            return 1
         log("[main] 奶蛙已经在后台待命")
         return 0
-    return _run_resident()
+    # Mac 双击 App 时自动安装；从快速操作带文件启动时不反复刷新服务。
+    return _run_resident(install_menu=IS_MACOS and "--no-register" not in args)
 
 
 if __name__ == "__main__":

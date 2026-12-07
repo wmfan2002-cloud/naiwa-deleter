@@ -31,7 +31,9 @@ jobs:
           EXPECTED_ARCH: ${{ matrix.arch }}
         run: test "$(uname -m)" = "$EXPECTED_ARCH"
       - name: Test Finder service generation
-        run: python -m unittest discover -s tests -p 'test_macos_quick_action.py' -v
+        run: |
+          python -m unittest discover -s tests -p 'test_macos_quick_action.py' -v
+          python -m unittest discover -s tests -p 'test_macos_context_menu.py' -v
       - name: Build App
         env:
           PYTHON: python
@@ -41,6 +43,7 @@ jobs:
           EXPECTED_ARCH: ${{ matrix.arch }}
         run: |
           python scripts/verify_macos_bundle.py dist/NaiwaDeleter.app --arch "$EXPECTED_ARCH"
+          python -m unittest discover -s tests -p 'test_macos_locate.py' -v
           python -m unittest discover -s tests -p 'test_macos_bundle.py' -v
       - name: Package download
         run: |

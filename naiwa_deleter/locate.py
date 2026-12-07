@@ -1,12 +1,13 @@
 """找到被右键的文件图标在屏幕上的位置。
 
 Windows：用 UI 自动化在资源管理器 / 桌面窗口里按文件名找图标，拿它的矩形中心。
-macOS ：用调用时的鼠标位置；Finder 的 position 是窗口内部坐标，不能当作屏幕坐标。
+macOS ：桌面项目读取 Finder 的 desktop position（屏幕逻辑坐标）；窗口内项目退回鼠标。
 找不到：退回到鼠标当前位置（刚点完菜单，鼠标就在文件旁边），再不行就屏幕中央。
 
 所有函数都返回 Qt 的逻辑像素坐标（QPoint），和 Qt 的全局坐标一致。
 """
 import os
+import subprocess
 import sys
 import time
 
@@ -24,14 +25,58 @@ def locate(path):
         pt = _locate_windows(path)
         if pt is not None:
             return pt, "uia"
-    # macOS 直接使用 Qt 的全局鼠标坐标，也不需要请求控制 Finder 的权限。
-    return QCursor.pos(), "cursor"
+    fallback = QCursor.pos()
+    if sys.platform == "darwin":
+        pt = _locate_macos_desktop(path)
+        if pt is not None:
+            return pt, "finder-desktop"
+    return fallback, "cursor"
 
 
 def screen_center():
     screen = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
     g = screen.geometry()
     return QPoint(g.center())
+
+
+# ---------- macOS ----------
+
+# Finder 的普通 position 属于文件夹窗口，桌面项目经常返回 {-1, -1}。
+# desktop position 已经是图标中心的屏幕坐标，不加图标半径，也不乘 Retina 缩放。
+_FINDER_DESKTOP_SCRIPT = '''
+on run argv
+    set targetAlias to (POSIX file (item 1 of argv)) as alias
+    tell application "Finder"
+        set targetItem to item targetAlias
+        if (container of targetItem as alias) is not (desktop as alias) then return ""
+        set {px, py} to desktop position of targetItem
+        return (px as text) & tab & (py as text)
+    end tell
+end run
+'''
+
+
+def _locate_macos_desktop(path):
+    try:
+        result = subprocess.run(
+            ["/usr/bin/osascript", "-e", _FINDER_DESKTOP_SCRIPT, os.path.abspath(path)],
+            capture_output=True, text=True, timeout=15,
+        )
+        if result.returncode:
+            log(f"[locate] Finder 桌面定位失败：{result.stderr.strip()}")
+            return None
+        if not result.stdout.strip():
+            return None
+        x, y = (round(float(value)) for value in result.stdout.strip().split("\t"))
+        if (x, y) == (-1, -1):
+            return None
+        point = QPoint(x, y)
+        # 不拒绝负坐标：副屏可以位于主屏左侧或上方。
+        if QGuiApplication.screenAt(point) is not None:
+            return point
+    except (OSError, subprocess.TimeoutExpired, ValueError) as error:
+        log(f"[locate] Finder 桌面定位失败：{error}")
+    return None
 
 
 # ---------- Windows ----------
