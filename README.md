@@ -1,4 +1,4 @@
-# 🐸 naiwa-deleter —— 召唤奶蛙吃掉文件
+# 🐸 naiwa-deleter —— 召唤奶蛙吃掉文件或文件夹
 
 > **Windows 用户请优先选择目录版（Portable，推荐）**：启动和右键转发更快；解压后保持整个文件夹，不要只把 exe 拿出来。单文件版仅作备用。
 
@@ -6,15 +6,15 @@
 
 > 实际运行录制的完整流程；演示桌面使用干净背景，不包含本机桌面内容。
 
-右键一个文件 → **「召唤奶蛙吃掉它」** → 常驻后台的奶蛙才从屏幕边跑出来，走到文件旁边：
+右键一个文件或文件夹 → **「召唤奶蛙吃掉它」** → 常驻后台的奶蛙才从屏幕边跑出来，走到目标旁边：
 
-1. 走路 60 帧 → 收步落地 31 帧 → 看文件 8 帧；
+1. 走路 60 帧 → 收步落地 31 帧 → 看目标 8 帧；
 2. 捧腹大笑 87 帧（2.9 秒）；
-3. 转身 28 帧，抬手指向文件、问 **「是它吗？」**，旁边显示文件名和「是的就是它 / 不对，搞错了」；
+3. 转身 28 帧，抬手指向目标、问 **「是它吗？」**，旁边显示名称和「是的就是它 / 不对，搞错了」；
 4. 点「是」→ 再大笑 2.9 秒 → 吃 122 帧（约 4 秒，约 1 秒时进回收站）→ 打嗝 43 帧 → 弹出「嗝～ / 好吃 / 饱了」→ 得意 60 帧 → 起跑 10 帧 → 跑走 8 帧，然后窗口关闭；
-5. 点「不是」→ 停留很短约 0.25 秒 → 起跑、跑走，不删文件。
+5. 点「不是」→ 停留很短约 0.25 秒 → 起跑、跑走，不删目标。
 
-**常驻的是后台托盘进程，不是奶蛙本身**：双击 exe 只会出现托盘图标，不会让奶蛙跑到桌面上；只有右键文件选择菜单后，奶蛙才出现，演完就消失，托盘继续待命。常驻进程保留单实例、队列（最多 3 个）和 25 秒确认超时；macOS 使用 Finder 快速操作。
+**常驻的是后台托盘进程，不是奶蛙本身**：双击 exe 只会出现托盘图标，不会让奶蛙跑到桌面上；只有右键文件或文件夹选择菜单后，奶蛙才出现，演完就消失，托盘继续待命。常驻进程保留单实例、队列（最多 3 个）和 25 秒确认超时；macOS 使用 Finder 快速操作，文件和文件夹都可以。
 
 ### 流程一览
 
@@ -26,8 +26,8 @@
 
 | 平台 | 版本 | 说明 |
 | --- | --- | --- |
-| Windows x64 | **[目录版（推荐）](https://github.com/wmfan2002-cloud/naiwa-deleter/releases/download/v2.1.1-windows/NaiwaDeleter-Windows-x64-Portable.zip)** | 启动、右键转发最快；解压后保持 `NaiwaDeleter` 文件夹完整 |
-| Windows x64 | [单文件版](https://github.com/wmfan2002-cloud/naiwa-deleter/releases/download/v2.1.1-windows/NaiwaDeleter-Windows-x64.zip) | 只有一个 exe，适合备用；启动会慢 2~5 秒 |
+| Windows x64 | **[目录版（推荐）](https://github.com/wmfan2002-cloud/naiwa-deleter/releases/download/windows-v2.1.3/NaiwaDeleter-Windows-x64-Portable.zip)** | 启动、右键转发最快；解压后保持 `NaiwaDeleter` 文件夹完整 |
+| Windows x64 | [单文件版](https://github.com/wmfan2002-cloud/naiwa-deleter/releases/download/windows-v2.1.3/NaiwaDeleter-Windows-x64.zip) | 只有一个 exe，适合备用；启动会慢 2~5 秒 |
 | macOS Apple Silicon | [arm64 版](https://github.com/wmfan2002-cloud/naiwa-deleter/releases/download/v2.1.2/NaiwaDeleter-macOS-arm64.zip) | M1/M2/M3/M4 等 Apple Silicon |
 | macOS Intel | [x86_64 版](https://github.com/wmfan2002-cloud/naiwa-deleter/releases/download/v2.1.2/NaiwaDeleter-macOS-x86_64.zip) | Intel Mac |
 
@@ -38,9 +38,9 @@ Windows 默认推荐目录版。单文件版只适合临时使用或只想要一
 ### Windows
 
 1. 下载上面的 **Windows 目录版（推荐）**，解压后双击 `NaiwaDeleter\NaiwaDeleter.exe`（不要只把 exe 拿出来）；如果下载的是单文件版，则直接双击 `NaiwaDeleter.exe`。**双击运行一次**：它只会缩到系统托盘常驻，并把右键菜单写进注册表；**不会**召唤奶蛙。托盘会弹一条「奶蛙已常驻后台」的提示。
-2. 在桌面或任意文件夹里右键**具体文件** → **召唤奶蛙吃掉它** → 奶蛙这时才跑出来。
-   - Windows 11 默认把第三方菜单收进「显示更多选项」，点开后才能看到；也可以选中文件后按 `Shift+F10` 打开经典菜单。Windows 10 会直接显示在右键菜单里。
-   - 桌面空白处没有目标文件，不会出现这个入口；当前菜单只注册给文件，不包含文件夹。
+2. 在桌面或任意文件夹里右键**具体文件或文件夹** → **召唤奶蛙吃掉它** → 奶蛙这时才跑出来。
+   - Windows 11 默认把第三方菜单收进「显示更多选项」，点开后才能看到；也可以选中目标后按 `Shift+F10` 打开经典菜单。Windows 10 会直接显示在右键菜单里。
+   - 桌面空白处没有目标，不会出现这个入口；文件和文件夹都支持。
 3. 退出常驻进程：右键托盘图标 → **退出奶蛙**，或者运行 `NaiwaDeleter.exe --quit`。
 4. 卸载右键菜单：`NaiwaDeleter.exe --unregister`（会同时让正在运行的常驻实例退出）。
 5. 如果把 exe 挪到了别的文件夹：先退出旧的常驻实例，再双击新位置的 exe 一次，让菜单指向新路径（菜单里存的是绝对路径）。

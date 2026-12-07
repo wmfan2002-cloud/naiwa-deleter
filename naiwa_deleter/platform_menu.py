@@ -1,5 +1,5 @@
 """平台相关：右键菜单注册。
-Windows：写 HKCU 注册表（Software\\Classes\\*\\shell\\SummonNaiwa）。
+Windows：写 HKCU 注册表（文件 * 和文件夹 Directory）。
 macOS：调用随 App 打包的安装脚本，写入并注册 ~/Library/Services/*.workflow。
 """
 import os
@@ -13,6 +13,10 @@ IS_WINDOWS = sys.platform == "win32"
 IS_MACOS = sys.platform == "darwin"
 
 MENU_KEY = r"Software\Classes\*\shell\SummonNaiwa"
+MENU_KEYS = (
+    MENU_KEY,
+    r"Software\Classes\Directory\shell\SummonNaiwa",
+)
 MENU_NAME = "召唤奶蛙吃掉它"
 WORKFLOW_DIR = os.path.expanduser(f"~/Library/Services/{MENU_NAME}.workflow")
 
@@ -35,13 +39,16 @@ def register_context_menu():
     if IS_WINDOWS:
         import winreg
         command, icon = _command_line()
-        key = winreg.CreateKey(winreg.HKEY_CURRENT_USER, MENU_KEY)
-        winreg.SetValueEx(key, "", 0, winreg.REG_SZ, MENU_NAME)
-        winreg.SetValueEx(key, "Icon", 0, winreg.REG_SZ, icon)
-        winreg.CloseKey(key)
-        cmd_key = winreg.CreateKey(winreg.HKEY_CURRENT_USER, MENU_KEY + r"\command")
-        winreg.SetValue(cmd_key, "", winreg.REG_SZ, command)
-        winreg.CloseKey(cmd_key)
+        for menu_key in MENU_KEYS:
+            key = winreg.CreateKey(winreg.HKEY_CURRENT_USER, menu_key)
+            winreg.SetValueEx(key, "", 0, winreg.REG_SZ, MENU_NAME)
+            winreg.SetValueEx(key, "Icon", 0, winreg.REG_SZ, icon)
+            # 放在「显示更多选项」子菜单顶部，减少在长列表里找入口。
+            winreg.SetValueEx(key, "Position", 0, winreg.REG_SZ, "Top")
+            winreg.CloseKey(key)
+            cmd_key = winreg.CreateKey(winreg.HKEY_CURRENT_USER, menu_key + r"\command")
+            winreg.SetValue(cmd_key, "", winreg.REG_SZ, command)
+            winreg.CloseKey(cmd_key)
         return True
     if IS_MACOS:
         installer = resource_path("scripts", "install_macos_quick_action.sh")
@@ -67,12 +74,15 @@ def register_context_menu():
 def unregister_context_menu():
     if IS_WINDOWS:
         import winreg
-        try:
-            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, MENU_KEY + r"\command")
-            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, MENU_KEY)
-            return True
-        except FileNotFoundError:
-            return False
+        removed = False
+        for menu_key in MENU_KEYS:
+            for suffix in (r"\command", ""):
+                try:
+                    winreg.DeleteKey(winreg.HKEY_CURRENT_USER, menu_key + suffix)
+                    removed = True
+                except FileNotFoundError:
+                    pass
+        return removed
     if IS_MACOS:
         if os.path.exists(WORKFLOW_DIR):
             subprocess.run(["/bin/rm", "-rf", WORKFLOW_DIR], check=False)

@@ -68,7 +68,7 @@ class Resident(QObject):
         if icon.isNull():
             icon = QApplication.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon)
         self.tray = QSystemTrayIcon(icon, self)
-        self.tray.setToolTip("奶蛙常驻后台；右键文件 → 召唤奶蛙吃掉它")
+        self.tray.setToolTip("奶蛙常驻后台；右键文件或文件夹 → 召唤奶蛙吃掉它")
 
         self.menu = QMenu()
         self.act_help = self.menu.addAction("使用说明")
@@ -85,7 +85,7 @@ class Resident(QObject):
         if QSystemTrayIcon.supportsMessages():
             self.tray.showMessage(
                 "奶蛙已常驻后台",
-                "右键任意文件 → 「召唤奶蛙吃掉它」\n右键托盘图标可以退出。",
+                "右键任意文件或文件夹 → 「召唤奶蛙吃掉它」\n右键托盘图标可以退出。",
                 QSystemTrayIcon.MessageIcon.Information,
                 5000,
             )
@@ -95,7 +95,7 @@ class Resident(QObject):
             return
         self.tray.showMessage(
             "奶蛙在后台待命",
-            "右键任意文件 → 「召唤奶蛙吃掉它」\n奶蛙只在召唤时出现，演完就消失。",
+            "右键任意文件或文件夹 → 「召唤奶蛙吃掉它」\n奶蛙只在召唤时出现，演完就消失。",
             QSystemTrayIcon.MessageIcon.Information,
             4000,
         )
