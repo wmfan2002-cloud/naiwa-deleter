@@ -11,10 +11,11 @@ import os
 from PyQt6.QtCore import QObject, QTimer
 from PyQt6.QtGui import QIcon
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
-from PyQt6.QtWidgets import QApplication, QMenu, QStyle, QSystemTrayIcon
+from PyQt6.QtWidgets import QApplication, QMenu, QMessageBox, QStyle, QSystemTrayIcon
 
 from .app import NaiwaDeleter
 from .locate import locate, screen_center
+from .platform_menu import IS_MACOS
 from .resources import asset, log
 
 SERVER_NAME = "naiwa-deleter-resident-v2"
@@ -39,7 +40,7 @@ def try_forward(request, timeout_ms=600):
 
 
 class Resident(QObject):
-    def __init__(self, initial=None):
+    def __init__(self, initial=None, install_menu=False):
         super().__init__()
         self.queue = []
         self.current = None
@@ -55,6 +56,8 @@ class Resident(QObject):
             log(f"[resident] listen failed: {self.server.errorString()}")
 
         self._build_tray()
+        if install_menu:
+            QTimer.singleShot(0, self._register_menu)
         if initial:
             QTimer.singleShot(0, lambda: self.enqueue(initial))
 
@@ -70,7 +73,7 @@ class Resident(QObject):
         self.menu = QMenu()
         self.act_help = self.menu.addAction("使用说明")
         self.act_help.triggered.connect(self._show_help)
-        self.act_register = self.menu.addAction("重新注册右键菜单")
+        self.act_register = self.menu.addAction("安装 / 修复 Finder 右键菜单" if IS_MACOS else "重新注册右键菜单")
         self.act_register.triggered.connect(self._register_menu)
         self.menu.addSeparator()
         self.act_quit = self.menu.addAction("退出奶蛙")
@@ -98,13 +101,17 @@ class Resident(QObject):
         )
 
     def _register_menu(self):
-        from .platform_menu import IS_WINDOWS, register_context_menu
-        if IS_WINDOWS:
-            ok = register_context_menu()
+        from .platform_menu import register_context_menu
+        ok = register_context_menu()
+        if ok:
             self._show_help()
-            log("右键菜单已重新注册" if ok else "右键菜单注册失败")
+            log("右键菜单已重新注册")
         else:
-            self._show_help()
+            QMessageBox.warning(
+                None, "右键菜单安装失败",
+                "未能安装右键菜单。请运行完整安装包中的 Install Finder Menu.command 查看具体错误。"
+                if IS_MACOS else "未能注册右键菜单，请重试。",
+            )
 
     def _on_tray_activated(self, reason):
         if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):

@@ -6,7 +6,7 @@
 #   bash scripts/install_macos_quick_action.sh /path/NaiwaDeleter.app
 #   PYTHON=python3 bash scripts/install_macos_quick_action.sh /path/to/main.py
 #
-# 装好后如果右键菜单里没看到：系统设置 → 隐私与安全性 → 扩展 → 访达（Finder），勾上「召唤奶蛙吃掉它」。
+# 装好后如果右键菜单里没看到：系统设置 → 键盘 → 键盘快捷键 → 服务 → 文件和文件夹，勾上「召唤奶蛙吃掉它」。
 set -euo pipefail
 
 NAME="召唤奶蛙吃掉它"
@@ -28,6 +28,10 @@ if [ -d "$TARGET" ]; then
 else
   TARGET="$(cd "$(dirname "$TARGET")" && pwd)/$(basename "$TARGET")"
 fi
+if [ ! -e "$TARGET" ]; then
+  echo "找不到调用目标：$TARGET" >&2
+  exit 1
+fi
 
 # Bash 3.2 必须先切换到 C locale 再调用 %q；只给 printf 临时赋值仍可能破坏中文编码。
 # 在子 Shell 中生成 ASCII 转义，避免改变安装脚本其余部分的 locale。
@@ -38,7 +42,22 @@ quote_shell() (
 QUOTED_TARGET="$(quote_shell "$TARGET")"
 if [[ "$TARGET" == *.app ]]; then
   SOURCE="# NaiwaDeleter
-/usr/bin/open -n -a $QUOTED_TARGET --args \"\$1\""
+APP_PATH=$QUOTED_TARGET
+# App 可能先在下载目录启动，再被移入「应用程序」；每次调用时重新检查位置。
+if [ ! -d \"\$APP_PATH\" ]; then
+  for candidate in \"/Applications/NaiwaDeleter.app\" \"\$HOME/Applications/NaiwaDeleter.app\"; do
+    if [ -x \"\$candidate/Contents/MacOS/NaiwaDeleter\" ] &&
+       [ \"\$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \"\$candidate/Contents/Info.plist\" 2>/dev/null)\" = com.naiwa.deleter ]; then
+      APP_PATH=\"\$candidate\"
+      break
+    fi
+  done
+fi
+if [ ! -d \"\$APP_PATH\" ]; then
+  echo '找不到奶蛙 App。请将 NaiwaDeleter.app 放入「应用程序」，退出旧实例后重新打开一次。' >&2
+  exit 1
+fi
+/usr/bin/open -n -a \"\$APP_PATH\" --args \"\$1\""
 else
   PYTHON="${PYTHON:-python3}"
   if ! PYTHON="$(command -v "$PYTHON")"; then
@@ -82,14 +101,14 @@ cat > "$WORKFLOW/Contents/Info.plist" <<EOF
 			</dict>
 			<key>NSMessage</key>
 			<string>runWorkflowAsService</string>
-			<key>NSRequiredFeatures</key>
+			<key>NSRequiredContext</key>
+			<dict>
+				<key>NSApplicationIdentifier</key>
+				<string>com.apple.finder</string>
+			</dict>
+			<key>NSSendFileTypes</key>
 			<array>
-				<string>WFServiceAcceptsFiles</string>
-			</array>
-			<key>NSSendTypes</key>
-			<array>
-				<string>public.data</string>
-				<string>public.directory</string>
+				<string>public.item</string>
 			</array>
 			<key>NSReturnTypes</key>
 			<array/>
@@ -150,13 +169,13 @@ cat > "$WORKFLOW/Contents/document.wflow" <<EOF
 				<string>Run Shell Script</string>
 				<key>ActionParameters</key>
 				<dict>
-					<key>input method</key>
-					<string>1</string>
+					<key>inputMethod</key>
+					<integer>1</integer>
 					<key>shell</key>
 					<string>/bin/zsh</string>
-					<key>source</key>
+					<key>COMMAND_STRING</key>
 					<string>$SOURCE</string>
-					<key>CheckForShell</key>
+					<key>CheckedForUserDefaultShell</key>
 					<true/>
 				</dict>
 				<key>BundleIdentifier</key>
@@ -217,6 +236,10 @@ cat > "$WORKFLOW/Contents/document.wflow" <<EOF
 		<integer>0</integer>
 		<key>serviceInputTypeIdentifier</key>
 		<string>com.apple.Automator.fileSystemObject</string>
+		<key>serviceOutputTypeIdentifier</key>
+		<string>com.apple.Automator.nothing</string>
+		<key>serviceProcessesInput</key>
+		<integer>0</integer>
 		<key>serviceApplicationBundleID</key>
 		<string>com.apple.finder</string>
 		<key>serviceApplicationPath</key>
@@ -228,17 +251,30 @@ cat > "$WORKFLOW/Contents/document.wflow" <<EOF
 		<key>useAutomaticInputType</key>
 		<integer>0</integer>
 		<key>workflowTypeIdentifier</key>
-		<string>com.apple.Automator.servicesMenuAction</string>
+		<string>com.apple.Automator.servicesMenu</string>
 	</dict>
 </dict>
 </plist>
 EOF
 
-# 让系统刷新服务菜单缓存
-/System/Library/CoreServices/pbs -flush 2>/dev/null || true
-
 plutil -lint "$WORKFLOW/Contents/Info.plist" "$WORKFLOW/Contents/document.wflow"
+# -flush 只清缓存；必须重新扫描并确认服务已被系统发现，才能报告安装完成。
+/System/Library/CoreServices/pbs -flush
+/System/Library/CoreServices/pbs -update
+REGISTERED=0
+for attempt in 1 2 3 4 5; do
+  if /System/Library/CoreServices/pbs -dump | /usr/bin/grep -F 'com.naiwa.deleter.quickaction' >/dev/null; then
+    REGISTERED=1
+    break
+  fi
+  /bin/sleep 1
+  /System/Library/CoreServices/pbs -update
+done
+if [ "$REGISTERED" -ne 1 ]; then
+  echo "快速操作文件已写入，但 macOS 尚未注册该服务。请重新运行安装，或退出登录后重试。" >&2
+  exit 1
+fi
 echo "已安装：$WORKFLOW"
 echo "调用目标：$TARGET"
 echo "现在在 Finder 里右键一个文件 → 服务 / 快速操作 → 「${NAME}」。"
-echo "如果没看到：系统设置 → 隐私与安全性 → 扩展 → 访达，勾上「${NAME}」。"
+echo "如果没看到：系统设置 → 键盘 → 键盘快捷键 → 服务 → 文件和文件夹，勾上「${NAME}」。"

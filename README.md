@@ -53,10 +53,14 @@ macOS 没有注册表，对应的是 Finder 的「快速操作」。
 [macOS 2.1.1 双架构版](https://github.com/wmfan2002-cloud/naiwa-deleter/releases/tag/v2.1.1)已发布到本项目 Releases：M 系列芯片选择 `arm64`，Intel 芯片选择 `x86_64`。需要 macOS 14 Sonoma 或更新版本。**不需要安装 Python、Git 或 Xcode。**
 
 1. 解压 ZIP，把 `NaiwaDeleter.app` 拖入「应用程序」。
-2. 双击安装包里的 `Install Finder Menu.command`，安装 Finder 右键菜单并启动 App。
+2. 双击「应用程序」里的 `NaiwaDeleter.app`。**2.1.2 起，App 会自动安装 Finder 右键菜单**；菜单栏图标里的 **安装 / 修复 Finder 右键菜单** 可重新安装。使用 2.1.1 时，仍需在完整解压的安装包中双击 `Install Finder Menu.command`；只打开旧版 App 不会安装菜单。
 3. 右键文件 → **快速操作 / 服务 → 召唤奶蛙吃掉它**。
 
-首次打开如被系统拦截，先尝试打开，再到「系统设置 → 隐私与安全性」中选择「仍要打开」。App 使用本地临时签名，尚未经过 Apple 公证。卸载右键菜单可双击 `Uninstall Finder Menu.command`。完整说明也附在 ZIP 中。
+首次打开如被系统拦截，先尝试打开，再到「系统设置 → 隐私与安全性」中选择「仍要打开」。App 使用本地临时签名，尚未经过 Apple 公证。`Install Finder Menu.command` 仍可用于手动安装和查看错误；卸载右键菜单可双击 `Uninstall Finder Menu.command`。完整说明也附在 ZIP 中。
+
+菜单缺失时，先点菜单栏图标 → **安装 / 修复 Finder 右键菜单**，再关掉原来的右键菜单、重新右键一个文件。如果仍未出现，到 **系统设置 → 键盘 → 键盘快捷键 → 服务 → 文件和文件夹** 中启用「召唤奶蛙吃掉它」。不要右键文件夹的空白区域。仅有 App 菜单栏图标不代表服务已安装；手动安装脚本会检查系统服务注册结果，失败时会显示错误。
+
+如果先在下载目录运行、再把 App 移入「应用程序」，请从菜单栏退出旧实例，再从「应用程序」重新打开。快速操作会在原路径失效时查找 `/Applications/NaiwaDeleter.app` 和 `~/Applications/NaiwaDeleter.app`，避免继续调用已不存在的下载路径。
 
 #### 从源码打包
 
@@ -67,9 +71,9 @@ bash scripts/build_macos.sh                   # 产出 dist/NaiwaDeleter.app（�
 bash scripts/install_macos_quick_action.sh    # 安装右键菜单，默认指向 dist/NaiwaDeleter.app
 ```
 
-装好后右键文件 → **服务 / 快速操作 → 召唤奶蛙吃掉它**。第一次点会启动常驻实例（菜单栏出现奶蛙图标），之后每次右键都交给它；奶蛙演完消失，菜单栏图标还在。退出常驻：点菜单栏奶蛙图标 → **退出奶蛙**，或运行 `NaiwaDeleter.app/Contents/MacOS/NaiwaDeleter --quit`。如果菜单里没有：系统设置 → 隐私与安全性 → 扩展 → 访达，勾上它。
+装好后右键文件 → **服务 / 快速操作 → 召唤奶蛙吃掉它**。第一次点会启动常驻实例（菜单栏出现奶蛙图标），之后每次右键都交给它；奶蛙演完消失，菜单栏图标还在。退出常驻：点菜单栏奶蛙图标 → **退出奶蛙**，或运行 `NaiwaDeleter.app/Contents/MacOS/NaiwaDeleter --quit`。如果菜单里没有：系统设置 → 键盘 → 键盘快捷键 → 服务 → 文件和文件夹，勾上它。
 
-Mac 版使用鼠标位置确定奶蛙出现的位置；召唤时尽量让鼠标留在目标文件附近。它不需要请求控制 Finder 的自动化权限。若直接运行源码，也可在安装快速操作时用 `PYTHON=/绝对路径/.venv/bin/python` 指定已经安装依赖的解释器。
+Mac 版会读取桌面文件或文件夹的实际图标位置，召唤后移动鼠标也不会改变目标。首次使用时若系统询问是否允许奶蛙控制「访达」，请选择允许；也可在「系统设置 → 隐私与安全性 → 自动化」中启用 NaiwaDeleter 对访达的访问。这项权限用于读取图标位置。Finder 窗口内的项目，以及无法读取图标位置时，仍使用调用时的鼠标位置。若直接运行源码，也可在安装快速操作时用 `PYTHON=/绝对路径/.venv/bin/python` 指定已经安装依赖的解释器。
 
 卸载：`bash scripts/uninstall_macos_quick_action.sh`。
 

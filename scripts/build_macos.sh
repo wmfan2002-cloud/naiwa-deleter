@@ -13,6 +13,7 @@ ROOT="$(pwd)"
     --add-data "$ROOT/assets/naiwa_win64:assets/naiwa_win64" \
     --add-data "$ROOT/assets/audio:assets/audio" \
     --add-data "$ROOT/assets/icon.png:assets" \
+    --add-data "$ROOT/scripts/install_macos_quick_action.sh:scripts" \
     --hidden-import send2trash \
     --distpath "$ROOT/dist" --workpath "$ROOT/build/work" --specpath "$ROOT/build" \
     "$ROOT/main.py"
@@ -34,6 +35,7 @@ info.update({
     "CFBundleVersion": __version__,
     "LSMinimumSystemVersion": "14.0",
     "LSUIElement": True,
+    "NSAppleEventsUsageDescription": "奶蛙需要读取访达中桌面文件图标的位置，才能在你选中的文件旁出现。",
 })
 with path.open("wb") as stream:
     plistlib.dump(info, stream)
